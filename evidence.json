@@ -1,0 +1,11 @@
+{
+    "scores": {
+        "fairness": 80,
+        "privacy": 90,
+        "security": 95,
+        "reliability": 85,
+        "transparency": 70
+    },
+    "trust_score": 85.25,
+    "risk_flags": []
+}
