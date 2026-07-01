@@ -1,8 +1,36 @@
 import json
 import hashlib
 
+from opentelemetry import trace
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
 
-# Weights for each AI principle
+
+
+resource = Resource.create(
+    {
+        "service.name": "TrustScoreCalculator"
+    }
+)
+
+provider = TracerProvider(resource=resource)
+trace.set_tracer_provider(provider)
+
+otlp_exporter = OTLPSpanExporter(
+    endpoint="localhost:4317",
+    insecure=True
+)
+
+provider.add_span_processor(
+    BatchSpanProcessor(otlp_exporter)
+)
+
+tracer = trace.get_tracer("TrustScoreCalculator")
+
+
+
 WEIGHTS = {
     "fairness": 0.30,
     "privacy": 0.25,
@@ -13,25 +41,27 @@ WEIGHTS = {
 
 
 def calculate_trust_score(scores):
-    trust_score = 0
+    score = 0
 
     for key, weight in WEIGHTS.items():
-        trust_score += scores[key] * weight
+        score += scores[key] * weight
 
-    return round(trust_score, 2)
+    return round(score, 2)
 
 
 def generate_risk_flags(scores):
+
     risks = []
 
     for key, value in scores.items():
+
         if value < 50:
             risks.append(f"High {key.capitalize()} Risk")
 
     return risks
 
-
 def save_evidence(scores, trust_score, risks):
+
     evidence = {
         "scores": scores,
         "trust_score": trust_score,
@@ -41,17 +71,13 @@ def save_evidence(scores, trust_score, risks):
     with open("evidence.json", "w") as file:
         json.dump(evidence, file, indent=4)
 
-    return evidence
-
 
 def generate_hash(filename):
+
     with open(filename, "rb") as file:
-        file_data = file.read()
+        data = file.read()
 
-    hash_value = hashlib.sha256(file_data).hexdigest()
-
-    return hash_value
-
+    return hashlib.sha256(data).hexdigest()
 
 if __name__ == "__main__":
 
@@ -63,14 +89,44 @@ if __name__ == "__main__":
         "transparency": 70
     }
 
-    trust_score = calculate_trust_score(scores)
+  
+    with tracer.start_as_current_span("Trust Score Workflow"):
 
-    risks = generate_risk_flags(scores)
+        # Span 1
+        with tracer.start_as_current_span("Calculate Trust Score") as span:
 
-    save_evidence(scores, trust_score, risks)
+            trust_score = calculate_trust_score(scores)
 
-    hash_value = generate_hash("evidence.json")
+            span.set_attribute("trust.score", trust_score)
 
-    print("Trust Score :", trust_score)
-    print("Risk Flags :", risks)
-    print("SHA-256 Hash :", hash_value)
+        # Span 2
+        with tracer.start_as_current_span("Generate Risk Flags") as span:
+
+            risks = generate_risk_flags(scores)
+
+            span.set_attribute("risk.count", len(risks))
+
+        # Span 3
+        with tracer.start_as_current_span("Save Evidence JSON") as span:
+
+            save_evidence(scores, trust_score, risks)
+
+            span.set_attribute("file.name", "evidence.json")
+
+        # Span 4
+        with tracer.start_as_current_span("Generate SHA256 Hash") as span:
+
+            hash_value = generate_hash("evidence.json")
+
+            span.set_attribute("hash.algorithm", "SHA-256")
+
+        # Span 5
+        with tracer.start_as_current_span("Display Results") as span:
+
+            print("Trust Score :", trust_score)
+            print("Risk Flags :", risks)
+            print("SHA-256 Hash :", hash_value)
+
+            span.set_attribute("status", "completed")
+
+provider.shutdown()
