@@ -1,3 +1,5 @@
+"""Trust Score Calculator with OpenTelemetry tracing."""
+
 import json
 import hashlib
 
@@ -6,7 +8,6 @@ from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
-
 
 
 resource = Resource.create(
@@ -30,7 +31,6 @@ provider.add_span_processor(
 tracer = trace.get_tracer("TrustScoreCalculator")
 
 
-
 WEIGHTS = {
     "fairness": 0.30,
     "privacy": 0.25,
@@ -41,6 +41,7 @@ WEIGHTS = {
 
 
 def calculate_trust_score(scores):
+    """Calculate the overall trust score."""
     score = 0
 
     for key, weight in WEIGHTS.items():
@@ -50,6 +51,7 @@ def calculate_trust_score(scores):
 
 
 def generate_risk_flags(scores):
+    """Generate risk flags for low scores."""
 
     risks = []
 
@@ -60,7 +62,9 @@ def generate_risk_flags(scores):
 
     return risks
 
+
 def save_evidence(scores, trust_score, risks):
+    """Save the results to a JSON file."""
 
     evidence = {
         "scores": scores,
@@ -73,11 +77,13 @@ def save_evidence(scores, trust_score, risks):
 
 
 def generate_hash(filename):
+    """Generate a SHA-256 hash."""
 
     with open(filename, "rb") as file:
         data = file.read()
 
     return hashlib.sha256(data).hexdigest()
+
 
 if __name__ == "__main__":
 
@@ -89,7 +95,6 @@ if __name__ == "__main__":
         "transparency": 70
     }
 
-  
     with tracer.start_as_current_span("Trust Score Workflow"):
 
         # Span 1
